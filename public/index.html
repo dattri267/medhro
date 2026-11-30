@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#D9601A">
+<meta name="color-scheme" content="light">
+<title>Medhro</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand"><span class="logo" aria-hidden="true">म</span><div><b id="shopName">Medhro</b><small id="shopSub"></small></div></div>
+    <div class="top-actions">
+      <button id="langBtn" class="chip" aria-label="Language">हिं/EN</button>
+      <button id="menuBtn" class="chip" aria-label="Menu">⋯</button>
+    </div>
+  </header>
+  <main id="screen" tabindex="-1"></main>
+  <button id="mic" class="mic" aria-label="Bolkar likhein">
+    <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.91V20H9.5a1 1 0 1 0 0 2h5a1 1 0 1 0 0-2H13v-2.59A6 6 0 0 0 18 11.5Z"/></svg>
+    <span id="micLabel">Bolo</span>
+  </button>
+  <nav class="tabs" id="tabs"></nav>
+</div>
+<div id="sheetRoot"></div>
+<div id="toastRoot" aria-live="polite"></div>
+<noscript>Medhro chalane ke liye JavaScript chahiye.</noscript>
+<script src="/app.js"></script>
+</body>
+</html>

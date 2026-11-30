@@ -1,0 +1,10 @@
+{
+  "name": "medhro",
+  "version": "0.1.0",
+  "description": "Voice-first business companion for kirana shops. Hinglish in, confirmed records out, and a list of what needs attention.",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js", "test": "node test/run.js" },
+  "dependencies": {}
+}

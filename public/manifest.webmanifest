@@ -1,0 +1,16 @@
+{
+  "name": "Medhro – dukaan ka saathi",
+  "short_name": "Medhro",
+  "description": "Bolkar likhiye: udhaar, maal, bikri. Medhro batata hai kis par dhyan dena hai.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FBF5EA",
+  "theme_color": "#D9601A",
+  "lang": "hi",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

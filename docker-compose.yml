@@ -1,0 +1,15 @@
+services:
+  medhro:
+    build: .
+    ports:
+      - "3000:3000"
+    # Everything below is optional. The app starts and works with no .env file and no keys.
+    environment:
+      PORT: "3000"
+      SARVAM_API_KEY: "${SARVAM_API_KEY:-}"
+      SARVAM_STT_MODEL: "${SARVAM_STT_MODEL:-saaras:v4}"
+    volumes:
+      - medhro-data:/app/data
+    restart: unless-stopped
+volumes:
+  medhro-data:
