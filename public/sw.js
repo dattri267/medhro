@@ -1,6 +1,6 @@
 // Minimal service worker: lets the app be installed and open its shell quickly. API calls are never cached.
-const CACHE = 'medhro-shell-v1';
-const SHELL = ['/', '/app.css', '/app.js', '/icon.svg'];
+const CACHE = 'medhro-shell-v4';
+const SHELL = ['/', '/app', '/app.css', '/app.js', '/icon.svg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

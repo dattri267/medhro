@@ -1,7 +1,7 @@
 # Medhro
 
 A voice-first business companion for kirana and neighbourhood shops in India.
-The shopkeeper speaks in Hindi, English or Hinglish. Medhro works out what happened, asks him to confirm, updates the records, and then tells him what needs his attention. It is not a chatbot and not a digital khata: the point is the **Needs Attention** list and the **cash-gap warning**, which links what he owes suppliers to what customers owe him.
+The shopkeeper speaks in Hindi or English. Medhro works out what happened, asks him to confirm, updates the records, and then tells him what needs his attention. It is not a chatbot and not a digital khata: the point is the **Needs Attention** list and the **cash-gap warning**, which links what he owes suppliers to what customers owe him.
 
 ## Run it (one command)
 
@@ -20,16 +20,16 @@ The demo shop is Bansal General Store. Tap the mic, or type / tap a sample line 
 
 | Say | What happens |
 |---|---|
-| `Sunita Devi ko 2 Aashirvaad atta aur ek Tata namak udhaar diya` | Udhaar card → confirm → her balance rises, stock drops |
-| `Irfan bhai ne 800 rupaye diye, UPI se` | Payment card → balance falls, shows in payment history |
-| `Sharma Distributors se Parle-G ke 3 dabbe aaye, 1300 ka bill, payment Friday ko` | Purchase → stock rises by 300, a bill due Friday is added |
-| `Aaj 12 Maggi aur 5 Amul butter cash mein bik gaye` | Sale → stock drops, today's sales rise |
-| `Kal mujhe kis cheez ka dhyan rakhna hai?` | Spoken + written briefing of tomorrow |
-| `Ramesh ko 500 ka udhaar diya` | Two Rameshes exist, so it asks which one |
-| `Anil ko ek tel udhaar diya aur Pooja ne 300 diye` | One sentence, two cards |
-| `Gupta Oil se tel ke 3 carton aaye, 9000 ka bill, payment parso ko` | Purchase that triggers the **cash-gap warning** naming who to collect from |
+| `Sunita Devi took 2 Aashirvaad atta and 1 Tata salt on credit` | Credit card → confirm → her balance rises, stock drops |
+| `Irfan bhai paid 800 rupees by UPI` | Payment card → balance falls, shows in payment history |
+| `Received 3 cartons of Parle-G from Sharma Distributors, 1300 bill, payment Friday` | Purchase → stock rises by 300, a bill due Friday is added |
+| `Sold 12 Maggi and 5 Amul butter in cash today` | Sale → stock drops, today's sales rise |
+| `What should I pay attention to tomorrow?` | Spoken + written briefing of tomorrow |
+| `Gave Ramesh 500 on credit` | Two Rameshes exist, so it asks which one |
+| `Gave Anil 1 oil on credit and Pooja paid 300` | One sentence, two cards |
+| `Received 3 cartons of oil from Gupta Oil, 9000 bill, payment day after tomorrow` | Purchase that triggers the **cash-gap warning** naming who to collect from |
 
-Devanagari input (what Hindi speech recognition returns) also works, e.g. `इरफान भाई ने आठ सौ रुपये दिए यूपीआई से`. Hindi number words work too: `paanch sau`, `dedh sau`, `sawa do hazaar`. If something is missing, the card asks. Saying `nahi, 600 tha` while a card is open corrects it. Every save has a 10 second Undo.
+Devanagari Hindi input also works, e.g. `सुनीता देवी को 2 आशीर्वाद आटा और 1 टाटा नमक उधार दिया` or `इरफ़ान भाई ने आठ सौ रुपये दिए यूपीआई से`. Hindi and English number words work too (e.g. `डेढ़ सौ`, `सवा दो हजार`, `twenty`, `fifty`). If something is missing, the card asks. Saying `no, it was 600` (or `नहीं, 600 था`) while a card is open corrects it. Every save has a 10 second Undo.
 
 ## What is real and what is simulated
 
@@ -38,7 +38,7 @@ Devanagari input (what Hindi speech recognition returns) also works, e.g. `इ�
 
 ## How it works
 
-- `lib/parser.js` is a rule-based Hinglish/Hindi/English parser (no AI key needed). It handles spelling variations, Devanagari, Hindi number words, weekdays and relative dates, carton-to-piece conversion (`3 dabbe`), several actions in one sentence and spoken corrections.
+- `lib/parser.js` is a rule-based Hindi/English parser (no AI key needed). It handles Devanagari, Hindi and English number words, weekdays and relative dates, carton-to-piece conversion (`3 cartons` / `3 कार्टन`), several actions in one sentence and spoken corrections.
 - `lib/engine.js` holds the business logic: balances (oldest udhaar cleared first), the Needs Attention rules, the briefing, and the cash-gap projection (cash in drawer + 60% of recent average takings − average daily expenses − supplier bills due).
 - `server.js` is plain Node with no dependencies. Each visitor gets their own copy of the demo shop (cookie), saved to a JSON file.
 - `public/` is the installable web app (PWA): add it to the phone home screen and it opens full screen.
@@ -46,7 +46,7 @@ Devanagari input (what Hindi speech recognition returns) also works, e.g. `इ�
 ## Voice
 
 1. **Cloud speech-to-text** (optional): records audio in the browser and sends it to Sarvam (`saaras:v4`). Only active when `SARVAM_API_KEY` is set. Without it the app says "key not set" and moves on.
-2. **Browser speech recognition** (`hi-IN`): free, no key. Works in Chrome and Android; Safari and Firefox are unreliable.
+2. **Browser speech recognition** (`en-IN` / `hi-IN`): free, no key. Works in Chrome and Android; Safari and Firefox are unreliable.
 3. **Typing and tappable sample lines**: always available.
 
 ## Configuration (all optional)

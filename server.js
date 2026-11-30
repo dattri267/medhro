@@ -36,7 +36,11 @@ function readBody(req, limit) {
 }
 async function readJson(req) {
   const b = await readBody(req, 64 * 1024);
-  try { return b.length ? JSON.parse(b.toString('utf8')) : {}; } catch (e) { throw Object.assign(new Error('Galat data'), { status: 400 }); }
+  try { return b.length ? JSON.parse(b.toString('utf8')) : {}; } catch (e) { throw Object.assign(new Error('Invalid data'), { status: 400 }); }
+}
+const msg = (lang, en, hi) => (T.normLang(lang) === 'hi' ? hi : en);
+function reqLang(req, url, body) {
+  return T.normLang((body && body.lang) || url.searchParams.get('lang') || req.headers['x-lang']);
 }
 function send(res, code, obj, headers = {}) {
   const body = JSON.stringify(obj);
@@ -54,11 +58,12 @@ function session(req, res) {
 }
 
 // ---------- shaping data for the screens ----------
-function view(state, today) {
+function view(state, today, lang = 'en') {
+  const l = T.normLang(lang);
   return {
-    today, shop: state.shop,
-    attention: E.attention(state, today),
-    overview: E.overview(state, today),
+    today, lang: l, shop: state.shop,
+    attention: E.attention(state, today, l),
+    overview: E.overview(state, today, l),
     projection: E.projection(state, today, 10),
     customers: state.customers.map((c) => E.customerView(c, today)).sort((a, b) => b.balance - a.balance),
     suppliers: state.suppliers.map((s) => E.supplierView(s, today)).sort((a, b) => b.pending - a.pending),
@@ -75,102 +80,118 @@ async function api(req, res, url) {
   const today = T.todayIST();
   const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
   const out = (code, obj) => send(res, code, obj, headers);
+  const urlLang = reqLang(req, url);
 
   if (req.method === 'GET' && url.pathname === '/api/health') return out(200, { ok: true, sessions: store.count() });
   if (req.method === 'GET' && url.pathname === '/api/config') {
-    return out(200, { cloudVoice: !!SARVAM_KEY, cloudVoiceModel: SARVAM_KEY ? STT_MODEL : null, examples: P.EXAMPLES, today });
+    return out(200, { cloudVoice: !!SARVAM_KEY, cloudVoiceModel: SARVAM_KEY ? STT_MODEL : null, examples: P.examplesFor(urlLang), examplesByLang: { en: P.EXAMPLES_EN, hi: P.EXAMPLES_HI }, lang: urlLang, today });
   }
-  if (req.method === 'GET' && url.pathname === '/api/state') return out(200, view(s.state, today));
+  if (req.method === 'GET' && url.pathname === '/api/state') return out(200, view(s.state, today, urlLang));
 
   if (req.method === 'POST' && url.pathname === '/api/command') {
-    if (limited('cmd:' + sid, 90, 60000)) return out(429, { error: 'Bahut tez. Thoda ruk kar try karein.' });
     const body = await readJson(req);
-    const r = P.parse(s.state, body.text, { today, resolve: body.resolve || null, pending: body.pending || null });
+    const l = reqLang(req, url, body);
+    if (limited('cmd:' + sid, 90, 60000)) return out(429, { error: msg(l, 'Too many requests. Please wait a moment and try again.', 'बहुत तेज़ अनुरोध। कृपया थोड़ी देर बाद प्रयास करें।') });
+    const r = P.parse(s.state, body.text, { today, resolve: body.resolve || null, pending: body.pending || null, lang: l });
     return out(200, r);
   }
 
   if (req.method === 'POST' && url.pathname === '/api/describe') {
     const body = await readJson(req);
-    if (!body.action || typeof body.action !== 'object') return out(400, { error: 'Galat data' });
-    return out(200, P.describe(s.state, body.action, today));
+    const l = reqLang(req, url, body);
+    if (!body.action || typeof body.action !== 'object') return out(400, { error: msg(l, 'Invalid data', 'अमान्य डेटा') });
+    return out(200, P.describe(s.state, body.action, today, l));
   }
 
   if (req.method === 'POST' && url.pathname === '/api/confirm') {
     const body = await readJson(req);
+    const l = reqLang(req, url, body);
     const actions = Array.isArray(body.actions) ? body.actions.slice(0, 5) : [];
-    if (!actions.length) return out(400, { error: 'Kuch confirm karne ko nahi hai.' });
+    if (!actions.length) return out(400, { error: msg(l, 'Nothing to confirm.', 'पुष्टि करने के लिए कुछ नहीं है।') });
     // re-describe on the server so a card the person edited is validated the same way as one the parser made
-    const clean = actions.map((a) => P.describe(s.state, a, today).action);
+    const clean = actions.map((a) => P.describe(s.state, a, today, l).action);
     for (const a of clean) {
-      if (a.type === 'udhaar' && !a.customerId && !a.newCustomerName) return out(400, { error: 'Customer chuniye.' });
-      if (a.type === 'payment' && !a.customerId) return out(400, { error: 'Customer chuniye.' });
-      if (['purchase', 'supplier_payment'].includes(a.type) && !a.supplierId) return out(400, { error: 'Supplier chuniye.' });
-      if (!(Number(a.amount) > 0)) return out(400, { error: 'Amount likhna zaroori hai.' });
-      if (a.amount > 5000000) return out(400, { error: 'Amount bahut bada hai.' });
+      if ((a.type === 'udhaar' || a.type === 'payment') && !a.customerId && !a.newCustomerName) return out(400, { error: msg(l, 'Please select a customer.', 'कृपया ग्राहक चुनें।') });
+      if (['purchase', 'supplier_payment'].includes(a.type) && !a.supplierId) return out(400, { error: msg(l, 'Please select a supplier.', 'कृपया सप्लायर चुनें।') });
+      if (!(Number(a.amount) > 0)) return out(400, { error: msg(l, 'Amount is required.', 'राशि लिखना ज़रूरी है।') });
+      if (a.amount > 5000000) return out(400, { error: msg(l, 'Amount is too large.', 'राशि बहुत बड़ी है।') });
     }
     const snapshotJson = JSON.stringify(s.state);
     try {
-      const r = E.applyActions(s.state, clean, today, String(body.heard || '').slice(0, 300));
+      const r = E.applyActions(s.state, clean, today, String(body.heard || '').slice(0, 300), l);
       s.undo.push({ logId: r.logId, json: snapshotJson, ts: Date.now() }); if (s.undo.length > 5) s.undo.shift();
       store.saveSoon();
-      return out(200, { ok: true, ...r, view: view(s.state, today) });
+      return out(200, { ok: true, ...r, view: view(s.state, today, l) });
     } catch (e) {
       s.state = JSON.parse(snapshotJson);
-      return out(400, { error: e.message || 'Save nahi ho paya.' });
+      return out(400, { error: e.message || msg(l, 'Could not save.', 'सेव नहीं हो पाया।') });
     }
   }
 
   if (req.method === 'POST' && url.pathname === '/api/undo') {
     const body = await readJson(req);
+    const l = reqLang(req, url, body);
     const ok = store.undo(s, body.logId);
-    return out(ok ? 200 : 409, ok ? { ok: true, view: view(s.state, today) } : { error: 'Ab undo nahi ho sakta.' });
+    return out(ok ? 200 : 409, ok ? { ok: true, view: view(s.state, today, l) } : { error: msg(l, 'Undo is no longer available.', 'अब पूर्ववत नहीं किया जा सकता।') });
   }
 
   if (req.method === 'POST' && url.pathname === '/api/dismiss') {
     const body = await readJson(req);
+    const l = reqLang(req, url, body);
     if (typeof body.id === 'string' && body.id.length < 80) { s.state.dismissed[body.id] = today; store.saveSoon(); }
-    return out(200, { ok: true, view: view(s.state, today) });
+    return out(200, { ok: true, view: view(s.state, today, l) });
   }
 
   if (req.method === 'POST' && url.pathname === '/api/reset') {
-    if (limited('reset:' + sid, 20, 60000)) return out(429, { error: 'Thoda ruk kar try karein.' });
+    const body = await readJson(req);
+    const l = reqLang(req, url, body);
+    if (limited('reset:' + sid, 20, 60000)) return out(429, { error: msg(l, 'Please wait a moment and try again.', 'कृपया थोड़ी देर बाद प्रयास करें।') });
     const fresh = store.reset(sid);
-    return out(200, { ok: true, view: view(fresh.state, today) });
+    return out(200, { ok: true, view: view(fresh.state, today, l) });
   }
 
   if (req.method === 'POST' && url.pathname === '/api/remind') {
     const body = await readJson(req);
+    const l = reqLang(req, url, body);
     const c = s.state.customers.find((x) => x.id === body.customerId);
-    if (!c) return out(404, { error: 'Customer nahi mila.' });
+    if (!c) return out(404, { error: msg(l, 'Customer not found.', 'ग्राहक नहीं मिला।') });
     const v = E.customerView(c, today);
     const shop = s.state.shop.name;
-    const msg = `Namaste ${c.name} ji, ${shop} se Mukesh bol raha hoon. Aapka ${T.inr(v.balance)} hamare yahan baaki hai. Jab suvidha ho tab dukaan par aakar ya UPI se bhej dijiye. Dhanyavaad 🙏`;
-    return out(200, { message: msg, phone: c.phone });
+    const owner = (s.state.shop.owner || 'Mukesh').split(' ')[0];
+    const message = l === 'hi'
+      ? `नमस्ते ${c.name} जी, ${shop} से ${owner} बोल रहा हूँ। आपका ${T.inr(v.balance)} हमारे यहाँ बाकी है। जब सुविधा हो तब दुकान पर आकर या UPI से भेज दीजिए। धन्यवाद 🙏`
+      : `Hello ${c.name}, this is ${owner} from ${shop}. Your balance of ${T.inr(v.balance)} is pending. Please settle it at the shop or via UPI whenever convenient. Thank you 🙏`;
+    return out(200, { message, phone: c.phone });
   }
 
-  // Optional cloud speech-to-text. Without a key this answers "not configured" and the browser's own recognizer is used.
+  // Optional cloud speech-to-text. Without a key this answers "key not set" and the browser's own recognizer is used.
   if (req.method === 'POST' && url.pathname === '/api/transcribe') {
     if (!SARVAM_KEY) return out(503, { error: 'key not set', keyNotSet: true });
-    if (limited('stt:' + sid, 25, 600000) || limited('stt-ip:' + ip, 60, 600000)) return out(429, { error: 'Voice limit poori ho gayi. Thodi der baad ya type karein.' });
+    if (limited('stt:' + sid, 25, 600000) || limited('stt-ip:' + ip, 60, 600000)) {
+      return out(429, { error: msg(urlLang, 'Voice limit reached. Please try again later or type.', 'वॉइस सीमा पूरी हो गई। कृपया थोड़ी देर बाद प्रयास करें या टाइप करें।') });
+    }
     const ct = String(req.headers['content-type'] || 'audio/webm').split(';')[0];
-    if (!/^audio\/|^video\/webm$/.test(ct)) return out(400, { error: 'Audio chahiye.' });
+    if (!/^audio\/|^video\/webm$/.test(ct)) return out(400, { error: msg(urlLang, 'Audio is required.', 'ऑडियो आवश्यक है।') });
     const audio = await readBody(req, 2 * 1024 * 1024);
-    if (audio.length < 800) return out(400, { error: 'Awaaz bahut chhoti thi.' });
+    if (audio.length < 800) return out(400, { error: msg(urlLang, 'Recording was too short.', 'आवाज़ बहुत छोटी थी।') });
     try {
       const form = new FormData();
       form.append('file', new Blob([audio], { type: ct }), ct.includes('mp4') ? 'v.m4a' : ct.includes('ogg') ? 'v.ogg' : 'v.webm');
       form.append('model', STT_MODEL);
-      form.append('mode', 'codemix');
-      form.append('language_code', 'unknown');
+      form.append('mode', 'transcribe');
+      form.append('language_code', urlLang === 'hi' ? 'hi-IN' : 'en-IN');
       const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 20000);
       const r = await fetch('https://api.sarvam.ai/speech-to-text', { method: 'POST', headers: { 'api-subscription-key': SARVAM_KEY }, body: form, signal: ac.signal });
       clearTimeout(to);
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { console.warn('[stt] provider error', r.status, JSON.stringify(j).slice(0, 200)); return out(502, { error: 'Voice service abhi kaam nahi kar raha. Browser voice ya type karein.', fallback: true }); }
+      if (!r.ok) {
+        console.warn('[stt] provider error', r.status, JSON.stringify(j).slice(0, 200));
+        return out(502, { error: msg(urlLang, 'Voice service is unavailable right now. Use browser voice or type.', 'वॉइस सेवा अभी उपलब्ध नहीं है। ब्राउज़र वॉइस का उपयोग करें या टाइप करें।'), fallback: true });
+      }
       return out(200, { transcript: String(j.transcript || '').trim(), language: j.language_code || null });
     } catch (e) {
       console.warn('[stt] failed', e.message);
-      return out(502, { error: 'Voice service se connect nahi ho paya. Browser voice ya type karein.', fallback: true });
+      return out(502, { error: msg(urlLang, 'Could not connect to voice service. Use browser voice or type.', 'वॉइस सेवा से कनेक्ट नहीं हो पाया। ब्राउज़र वॉइस का उपयोग करें या टाइप करें।'), fallback: true });
     }
   }
   return out(404, { error: 'Not found' });
@@ -204,8 +225,9 @@ const server = http.createServer(async (req, res) => {
     return serveStatic(req, res, url);
   } catch (e) {
     const code = e.status || 500;
+    const l = reqLang(req, new URL(req.url, 'http://localhost'));
     if (code === 500) console.error('[server]', e);
-    if (!res.headersSent) send(res, code, { error: code === 500 ? 'Kuch gadbad ho gayi.' : e.message });
+    if (!res.headersSent) send(res, code, { error: code === 500 ? msg(l, 'Something went wrong.', 'कुछ गड़बड़ हो गई।') : e.message });
   }
 });
 
