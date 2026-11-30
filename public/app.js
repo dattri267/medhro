@@ -807,7 +807,8 @@
   // ---------- attention actions ----------
   function showMessage(title, msg, note, phone) {
     const waPhone = phone ? String(phone).replace(/\D/g, '') : '';
-    const waBtn = waPhone ? `<a class="btn alt" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:12px 14px;white-space:nowrap" href="https://wa.me/91${waPhone}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a>` : '';
+    const waUrl = `https://wa.me/${waPhone ? '91' + waPhone : ''}?text=${encodeURIComponent(msg)}`;
+    const waBtn = `<a class="btn alt" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:12px 14px;white-space:nowrap" href="${waUrl}" target="_blank" rel="noopener">WhatsApp</a>`;
     sheet(`<h2 style="margin-top:4px">${esc(title)}</h2><div class="msg" id="msgBox">${esc(msg)}</div><div class="note">${esc(note)}</div>
       <div class="bar"><button class="btn ghost" id="mClose">${t('closeBtn')}</button>${waBtn}<button class="btn" id="mCopy">${t('copyBtn')}</button></div>`);
     $('#mClose').onclick = closeSheet;

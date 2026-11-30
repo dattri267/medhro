@@ -178,6 +178,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok  '
     const remHi = (await call('/remind', { customerId: 'c-irfan' }, 'hi')).json;
     assert(/balance/i.test(remEn.message) && !/baaki/i.test(remEn.message));
     assert(/नमस्ते/.test(remHi.message) && !/baaki/i.test(remHi.message));
+    assert.equal(remEn.phone, '');
   });
 
   await test('general natural speech, STT mishearings, new customers, and open questions', async () => {
